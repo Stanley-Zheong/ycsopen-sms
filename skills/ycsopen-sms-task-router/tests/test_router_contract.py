@@ -88,6 +88,7 @@ class RouterContractTest(unittest.TestCase):
 
     def test_ci_validates_changed_router_skills(self) -> None:
         workflow = (self.repository / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        skills_job = workflow.split("  skills:\n", 1)[1].split("  phase-01-portable:\n", 1)[0]
 
         self.assertIn("skills: ${{ steps.diff.outputs.skills }}", workflow)
         self.assertIn("skills=true", workflow)
@@ -95,6 +96,7 @@ class RouterContractTest(unittest.TestCase):
         self.assertIn("python3 skills/ycsopen-sms-task-router/scripts/audit_skill_depth.py", workflow)
         self.assertIn("python3 -m unittest skills/ycsopen-sms-task-router/tests/test_router_contract.py", workflow)
         self.assertIn("python3 skills/ycsopen-sms-task-router/scripts/validate_skill_package.py", workflow)
+        self.assertIn("fetch-depth: 0", skills_job)
 
     def test_repository_native_quick_validator_rejects_incomplete_frontmatter(self) -> None:
         validator = self.repository / "skills" / "ycsopen-sms-task-router" / "scripts" / "validate_skill_package.py"
