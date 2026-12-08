@@ -1,0 +1,6 @@
+interface:
+  display_name: "YCSOpen task router"
+  short_description: "Route ambiguous YCSOpen engineering work"
+  default_prompt: "Use $ycsopen-sms-task-router to select the first owning YCSOpen workflow and proof."
+policy:
+  allow_implicit_invocation: true

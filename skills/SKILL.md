@@ -8,6 +8,14 @@ description: Repo-local engineering workflow for ycsopen-sms. Use for implementi
 This is the repository entry skill. Read it before a narrower skill in this
 directory.
 
+## Task-family routing
+
+When the request is ambiguous across repository task families, read
+[`ycsopen-sms-task-router/SKILL.md`](ycsopen-sms-task-router/SKILL.md) before
+choosing a narrower skill. It records the fixed-revision capability coverage,
+the authority boundaries for high-risk lifecycle work, and the route proof
+matrix. Do not use it to bypass an active GSD phase entry gate.
+
 ## Sources of truth
 
 Use authority in this order and report conflicts instead of silently choosing:
