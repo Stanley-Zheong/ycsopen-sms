@@ -21,6 +21,7 @@ jobs:
     outputs:
       backend: ${{ steps.diff.outputs.backend }}
       web: ${{ steps.diff.outputs.web }}
+      skills: ${{ steps.diff.outputs.skills }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,6 +45,30 @@ jobs:
           else
             echo 'web=false' >> "$GITHUB_OUTPUT"
           fi
+          if grep -Eq '^skills/' <<<"$files"; then
+            echo 'skills=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'skills=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  skills:
+    name: Skills / router contracts
+    needs: changes
+    if: needs.changes.outputs.skills == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify checked-out event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit router anchors and fixed revision
+        run: python3 skills/ycsopen-sms-task-router/scripts/audit_skill_depth.py --repo . --router ycsopen-sms-task-router
+      - name: Run router contract tests
+        run: python3 -m unittest skills/ycsopen-sms-task-router/tests/test_router_contract.py
+      - name: Run repository-native skill quick validation
+        run: python3 skills/ycsopen-sms-task-router/scripts/validate_skill_package.py skills/ycsopen-sms-task-router
 
   phase-01-portable:
     name: Phase 01 portable registry

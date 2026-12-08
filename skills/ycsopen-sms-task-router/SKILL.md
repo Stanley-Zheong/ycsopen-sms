@@ -33,8 +33,10 @@ is a boundary on the claim, not permission to improvise the lifecycle.
 Read [`references/skill-depth.md`](references/skill-depth.md) when selecting a
 route whose authority, risk, cross-repository boundary, or proof is uncertain.
 The machine-readable [capability ledger](references/capability-coverage.json)
-records the fixed-revision coverage. Hidden expectations live in
-[`evals/evals.json`](evals/evals.json) and must not be shown to a task agent.
+records the fixed-revision coverage. [`evals/evals.json`](evals/evals.json)
+contains public contract fixtures. No hidden forward evaluator was available
+for this delivery; the prepared forward case is labelled as a public fixture
+and is not an execution claim.
 
 Run the structural gate from the repository root before changing this router:
 

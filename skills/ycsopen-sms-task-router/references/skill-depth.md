@@ -12,9 +12,9 @@ model, not a claim that every product lifecycle has isolated replay proof.
 | Build and release | `README.md`, `.github/workflows/ci.yml`, `core/pom.xml`, `web/package.json` | source → Maven/Vitest/build/Chrome or Docker lane; a skipped environment lane remains a boundary | the exact command result, not a copied README claim |
 | Schema and compatibility | `core/src/main/resources/db/migration/`, `.planning/SCHEMA-OWNERSHIP.md`, `skills/flyway-migration/` | new immutable migration → fresh/existing schema verification → compensation evidence | migration test and declared compatibility proof |
 | Protected data | `core/src/main/java/com/ycsopen/sms/core/common/security/`, `core/src/main/resources/security/protected-data-inventory.json` | input → admission → encryption/reference/index → authorized readback or fail-closed | phase-specific integration evidence; no L1 router claim about key/object state |
-| Tenant and identity | `service/tenant`, `service/account`, `web/controller/*Tenant*`, `web/controller/AuthController.java` | qualification/access/credential decision → audited state and tenant-scoped readback | owner tests plus API/UI evidence |
-| Message delivery and protocol | `service/message`, `service/routing`, `service/delivery`, `cmpp/` | accepted submission → routing/policy → durable task → provider/receipt/final state | owner service/protocol tests and downstream evidence; provider invocation alone is insufficient |
-| Operations and compliance | `service/{complaint,alert,statistics,uplink,unsubscribe,webhook,billing}/` | durable source event → controlled decision/derived view → role-limited readback | owner test plus state-specific API/browser proof |
+| Tenant and identity | `core/src/main/java/com/ycsopen/sms/core/service/tenant/`, `core/src/main/java/com/ycsopen/sms/core/service/account/`, `core/src/main/java/com/ycsopen/sms/core/web/controller/` | qualification/access/credential decision → audited state and tenant-scoped readback | owner tests plus API/UI evidence |
+| Message delivery and protocol | `core/src/main/java/com/ycsopen/sms/core/service/message/`, `core/src/main/java/com/ycsopen/sms/core/service/routing/`, `core/src/main/java/com/ycsopen/sms/core/service/delivery/`, `core/src/main/java/com/ycsopen/sms/core/cmpp/` | accepted submission → routing/policy → durable task → provider/receipt/final state | owner service/protocol tests and downstream evidence; provider invocation alone is insufficient |
+| Operations and compliance | `core/src/main/java/com/ycsopen/sms/core/service/complaint/`, `core/src/main/java/com/ycsopen/sms/core/service/alert/`, `core/src/main/java/com/ycsopen/sms/core/service/statistics/`, `core/src/main/java/com/ycsopen/sms/core/service/uplink/`, `core/src/main/java/com/ycsopen/sms/core/service/unsubscribe/`, `core/src/main/java/com/ycsopen/sms/core/service/webhook/`, `core/src/main/java/com/ycsopen/sms/core/service/billing/` | durable source event → controlled decision/derived view → role-limited readback | owner test plus state-specific API/browser proof |
 | UI and automation | `web/src/`, `.planning/UI-TEST-CONTRACT.md`, `web/test/` | obligation → UI inventory/selector → action → independent oracle → cleanup | phase UI validator and required Chrome Playwright lane |
 
 ## Risk promotion and cross-repository closure
@@ -35,9 +35,10 @@ mock, or provider invocation cannot claim downstream execution.
 
 The router contract is structurally checked by
 [`../scripts/audit_skill_depth.py`](../scripts/audit_skill_depth.py). A current
-route probe is recorded in [`../evals/evals.json`](../evals/evals.json); its
-status is not a substitute for runtime execution. Re-run the audit when these
-change: `skills/`, `AGENTS.md`, `.planning/EXECUTION-STANDARD.md`,
+route probe is recorded in [`../evals/evals.json`](../evals/evals.json) as a
+public fixture; its status is not a substitute for runtime execution. No
+hidden forward evaluator was provisioned, so the prepared forward case remains
+an explicit execution boundary. Re-run the audit when these change: `skills/`, `AGENTS.md`, `.planning/EXECUTION-STANDARD.md`,
 `.planning/ROADMAP.md`, `core/pom.xml`, `web/package.json`,
 `.github/workflows/ci.yml`, migration files, or the named service/protocol
 roots. Use `self-skills-improve` to compare a route correction before changing

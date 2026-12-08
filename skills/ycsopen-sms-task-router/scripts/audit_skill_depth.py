@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 from pathlib import Path
 
 
@@ -25,7 +26,7 @@ REQUIRED_DIMENSIONS = {
     "implementation_anchors",
     "mechanical_controls",
     "risk_promotion",
-    "runtime_hidden_forward_eval",
+    "runtime_forward_eval_fixture",
     "cross_repository_closure",
     "drift_self_improve",
 }
@@ -78,6 +79,23 @@ def nonempty_list(value: object) -> bool:
     return isinstance(value, list) and any(str(item).strip() for item in value)
 
 
+def require_existing_paths(repo: Path, value: object, problems: list[str], label: str) -> None:
+    if not nonempty_list(value):
+        problems.append(f"{label} must be a nonempty path list")
+        return
+    for raw in value:
+        confined_existing_path(repo, str(raw), problems, label)
+
+
+def revision_exists(repo: Path, revision: str) -> bool:
+    return subprocess.run(
+        ["git", "-C", str(repo), "cat-file", "-e", f"{revision}^{{commit}}"],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    ).returncode == 0
+
+
 def audit(repo: Path, router: str) -> list[str]:
     problems: list[str] = []
     repo = repo.resolve()
@@ -108,6 +126,12 @@ def audit(repo: Path, router: str) -> list[str]:
     revision = str(coverage.get("fixed_revision", ""))
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         problems.append("capability coverage must name the full fixed revision")
+    elif not revision_exists(repo, revision):
+        problems.append("capability coverage fixed revision does not name an existing commit")
+    if depth.get("fixed_revision") != revision:
+        problems.append("depth fixed revision does not match capability coverage")
+    if evals_payload.get("fixed_revision") != revision:
+        problems.append("eval fixed revision does not match capability coverage")
 
     categories = coverage.get("categories")
     if not isinstance(categories, list):
@@ -127,8 +151,7 @@ def audit(repo: Path, router: str) -> list[str]:
     for name, category in category_by_name.items():
         if category.get("status") not in {"covered", "not-applicable"}:
             problems.append(f"category {name} has invalid status")
-        if not nonempty_list(category.get("evidence")):
-            problems.append(f"category {name} lacks evidence")
+        require_existing_paths(repo, category.get("evidence"), problems, f"category {name} evidence")
         for surface_id in category.get("surface_ids", []):
             surface = surface_by_id.get(str(surface_id))
             if not surface or surface.get("category") != name:
@@ -143,6 +166,11 @@ def audit(repo: Path, router: str) -> list[str]:
         problems.append("capability inventory is not exactly owned by category rows")
 
     evals = evals_payload.get("evals")
+    if evals_payload.get("fixture_visibility") != "public":
+        problems.append("eval suite must be explicitly labelled as public fixtures")
+    hidden_forward_eval = evals_payload.get("hidden_forward_eval")
+    if not isinstance(hidden_forward_eval, dict) or hidden_forward_eval.get("availability") != "not-provisioned":
+        problems.append("eval suite must state the hidden forward-eval disposition")
     if not isinstance(evals, list):
         problems.append("eval suite must contain an eval list")
         evals = []
@@ -152,6 +180,8 @@ def audit(repo: Path, router: str) -> list[str]:
     for eval_id, row in eval_by_id.items():
         if row.get("status") not in {"executed-pass", "executed-fail", "prepared-not-executed"}:
             problems.append(f"eval {eval_id} has invalid status")
+        if row.get("visibility") != "public-fixture":
+            problems.append(f"eval {eval_id} must be labelled as a public fixture")
         for field in ("prompt", "expected_route", "forbidden_routes", "invariants", "proof", "oracle_source"):
             value = row.get(field)
             if isinstance(value, list):
@@ -160,12 +190,13 @@ def audit(repo: Path, router: str) -> list[str]:
                 valid = bool(str(value).strip())
             if not valid:
                 problems.append(f"eval {eval_id} lacks {field}")
+        confined_existing_path(repo, str(row.get("oracle_source", "")), problems, f"eval {eval_id} oracle source")
 
     for surface_id, surface in surface_by_id.items():
         if surface.get("status") not in {"present", "not-present", "not-authorized"}:
             problems.append(f"surface {surface_id} has invalid status")
-        if not nonempty_list(surface.get("entrypoints")) or not nonempty_list(surface.get("evidence")):
-            problems.append(f"surface {surface_id} lacks entrypoints or evidence")
+        require_existing_paths(repo, surface.get("entrypoints"), problems, f"surface {surface_id} entrypoint")
+        require_existing_paths(repo, surface.get("evidence"), problems, f"surface {surface_id} evidence")
         for capability_id in surface.get("capability_ids", []):
             if capability_id not in capability_by_id:
                 problems.append(f"surface {surface_id} references unknown capability {capability_id}")
@@ -178,8 +209,9 @@ def audit(repo: Path, router: str) -> list[str]:
         for list_field in ("trigger_examples", "authority", "entrypoints", "proof", "evidence"):
             if not nonempty_list(capability.get(list_field)):
                 problems.append(f"capability {capability_id} lacks {list_field}")
-        for authority in capability.get("authority", []):
-            confined_existing_path(repo, str(authority), problems, f"capability {capability_id} authority")
+        require_existing_paths(repo, capability.get("authority"), problems, f"capability {capability_id} authority")
+        require_existing_paths(repo, capability.get("entrypoints"), problems, f"capability {capability_id} entrypoint")
+        require_existing_paths(repo, capability.get("evidence"), problems, f"capability {capability_id} evidence")
         route_ids = capability.get("route_eval_ids", [])
         if not isinstance(route_ids, list) or not route_ids:
             problems.append(f"capability {capability_id} lacks route evals")
@@ -196,6 +228,12 @@ def audit(repo: Path, router: str) -> list[str]:
         problems.append("depth contract must declare exactly six dimensions")
     if depth.get("router") != router:
         problems.append("depth contract router identity does not match requested router")
+    require_existing_paths(
+        repo,
+        depth.get("implementation_anchor_paths"),
+        problems,
+        "depth implementation anchor",
+    )
     if depth.get("delivered_packages") != [router]:
         problems.append("depth contract must scope this learning delivery to its router package")
     records = depth.get("skills")
@@ -207,6 +245,7 @@ def audit(repo: Path, router: str) -> list[str]:
             problems.append("router record has invalid validation level")
         for authority in record.get("authority", []):
             confined_existing_path(repo, str(authority), problems, "router authority")
+        require_existing_paths(repo, record.get("entrypoints"), problems, "router entrypoint")
         if not all(str(control).startswith(("executed-pass:", "executed-fail:", "observed-not-executed:")) for control in record.get("mechanical_controls", [])):
             problems.append("router mechanical controls require execution statuses")
         for eval_id in record.get("forward_eval_ids", []):

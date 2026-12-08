@@ -5,11 +5,20 @@
   "router": "ycsopen-sms-task-router",
   "coverage_file": "references/capability-coverage.json",
   "evals_file": "evals/evals.json",
+  "implementation_anchor_paths": [
+    "core/src/main/java/com/ycsopen/sms/core/service/tenant",
+    "core/src/main/java/com/ycsopen/sms/core/service/account",
+    "core/src/main/java/com/ycsopen/sms/core/service/message",
+    "core/src/main/java/com/ycsopen/sms/core/service/routing",
+    "core/src/main/java/com/ycsopen/sms/core/service/delivery",
+    "core/src/main/java/com/ycsopen/sms/core/cmpp",
+    "core/src/main/java/com/ycsopen/sms/core/web/controller"
+  ],
   "dimensions": {
     "implementation_anchors": "references/skill-depth.md",
     "mechanical_controls": "scripts/audit_skill_depth.py",
     "risk_promotion": "per skill record",
-    "runtime_hidden_forward_eval": "evals/evals.json",
+    "runtime_forward_eval_fixture": "evals/evals.json",
     "cross_repository_closure": "references/skill-depth.md",
     "drift_self_improve": "references/skill-depth.md"
   },
