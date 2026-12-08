@@ -4,6 +4,12 @@ This guide constrains the router at fixed revision
 `04e5f987056257aa9953c832c6dea6bf428de7de`. It is a current-state routing
 model, not a claim that every product lifecycle has isolated replay proof.
 
+`implementation_anchor_paths` is the frozen-source boundary: the audit resolves
+each path with `git cat-file` at that fixed revision. The delivered router
+package and its evidence are current-tree delivery artifacts, so they remain
+checked as current repository paths and must never substitute for a historical
+implementation anchor.
+
 ## Implementation anchors and boundaries
 
 | Capability family | Current authority and first entry | Transition and failure boundary | Strong proof |
