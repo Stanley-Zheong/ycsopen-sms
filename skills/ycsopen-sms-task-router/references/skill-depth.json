@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "repository": "Stanley-Zheong/ycsopen-sms",
+  "fixed_revision": "04e5f987056257aa9953c832c6dea6bf428de7de",
+  "router": "ycsopen-sms-task-router",
+  "coverage_file": "references/capability-coverage.json",
+  "evals_file": "evals/evals.json",
+  "dimensions": {
+    "implementation_anchors": "references/skill-depth.md",
+    "mechanical_controls": "scripts/audit_skill_depth.py",
+    "risk_promotion": "per skill record",
+    "runtime_hidden_forward_eval": "evals/evals.json",
+    "cross_repository_closure": "references/skill-depth.md",
+    "drift_self_improve": "references/skill-depth.md"
+  },
+  "delivered_packages": ["ycsopen-sms-task-router"],
+  "skills": [
+    {
+      "name": "ycsopen-sms-task-router",
+      "risk": "normal: wrong route or missed existing workflow",
+      "level": "L1",
+      "authority": ["skills/SKILL.md", "skills/ycsopen-sms-task-router/SKILL.md"],
+      "entrypoints": ["skills/ycsopen-sms-task-router/SKILL.md"],
+      "transitions": ["request signal -> one existing primary home -> owner-specific proof"],
+      "mechanical_controls": ["executed-pass: python3 skills/ycsopen-sms-task-router/scripts/audit_skill_depth.py --repo . --router ycsopen-sms-task-router"],
+      "forward_eval_ids": ["forward-ambiguous-protected-data"],
+      "cross_repo": ["local last authority: named repository owner; downstream proof owner: integration or acceptance lane"],
+      "drift_watch": ["skills/", "AGENTS.md", ".planning/EXECUTION-STANDARD.md", ".planning/ROADMAP.md", "core/pom.xml", "web/package.json", ".github/workflows/ci.yml"]
+    }
+  ]
+}
