@@ -7,7 +7,7 @@ import argparse
 import json
 import re
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 REQUIRED_CATEGORIES = {
@@ -87,6 +87,38 @@ def require_existing_paths(repo: Path, value: object, problems: list[str], label
         confined_existing_path(repo, str(raw), problems, label)
 
 
+def confined_existing_revision_path(
+    repo: Path, revision: str, raw: str, problems: list[str], label: str
+) -> None:
+    candidate = PurePosixPath(raw.split("#", 1)[0])
+    if candidate.is_absolute():
+        problems.append(f"{label} must be repository-relative at fixed revision: {raw}")
+        return
+    if not candidate.parts or candidate == PurePosixPath("."):
+        problems.append(f"{label} must name a path at fixed revision: {raw}")
+        return
+    if ".." in candidate.parts:
+        problems.append(f"{label} escapes fixed revision: {raw}")
+        return
+    if subprocess.run(
+        ["git", "-C", str(repo), "cat-file", "-e", f"{revision}:{candidate.as_posix()}"],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    ).returncode:
+        problems.append(f"{label} missing from fixed revision: {raw}")
+
+
+def require_existing_revision_paths(
+    repo: Path, revision: str, value: object, problems: list[str], label: str
+) -> None:
+    if not nonempty_list(value):
+        problems.append(f"{label} must be a nonempty path list")
+        return
+    for raw in value:
+        confined_existing_revision_path(repo, revision, str(raw), problems, label)
+
+
 def revision_exists(repo: Path, revision: str) -> bool:
     return subprocess.run(
         ["git", "-C", str(repo), "cat-file", "-e", f"{revision}^{{commit}}"],
@@ -124,10 +156,12 @@ def audit(repo: Path, router: str) -> list[str]:
     if coverage.get("schema_version") != 2:
         problems.append("capability coverage schema_version must be 2")
     revision = str(coverage.get("fixed_revision", ""))
-    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+    valid_revision = bool(re.fullmatch(r"[0-9a-f]{40}", revision))
+    if not valid_revision:
         problems.append("capability coverage must name the full fixed revision")
     elif not revision_exists(repo, revision):
         problems.append("capability coverage fixed revision does not name an existing commit")
+        valid_revision = False
     if depth.get("fixed_revision") != revision:
         problems.append("depth fixed revision does not match capability coverage")
     if evals_payload.get("fixed_revision") != revision:
@@ -228,12 +262,14 @@ def audit(repo: Path, router: str) -> list[str]:
         problems.append("depth contract must declare exactly six dimensions")
     if depth.get("router") != router:
         problems.append("depth contract router identity does not match requested router")
-    require_existing_paths(
-        repo,
-        depth.get("implementation_anchor_paths"),
-        problems,
-        "depth implementation anchor",
-    )
+    if valid_revision:
+        require_existing_revision_paths(
+            repo,
+            revision,
+            depth.get("implementation_anchor_paths"),
+            problems,
+            "depth implementation anchor",
+        )
     if depth.get("delivered_packages") != [router]:
         problems.append("depth contract must scope this learning delivery to its router package")
     records = depth.get("skills")

@@ -62,7 +62,12 @@ class RouterContractTest(unittest.TestCase):
 
         self.assertTrue(any("entrypoint missing: missing/entrypoint" in problem for problem in problems))
         self.assertTrue(any("evidence missing: missing/evidence" in problem for problem in problems))
-        self.assertTrue(any("depth implementation anchor missing: missing/depth-anchor" in problem for problem in problems))
+        self.assertTrue(
+            any(
+                "depth implementation anchor missing from fixed revision: missing/depth-anchor" in problem
+                for problem in problems
+            )
+        )
         self.assertTrue(any("depth fixed revision" in problem for problem in problems))
         self.assertTrue(any("eval fixed revision" in problem for problem in problems))
 
@@ -85,6 +90,44 @@ class RouterContractTest(unittest.TestCase):
         problems = self.audit_with_payloads(coverage, depth, evals)
 
         self.assertTrue(any("does not name an existing commit" in problem for problem in problems))
+
+    def test_audit_rejects_implementation_anchor_missing_from_fixed_revision(self) -> None:
+        coverage = self.read_ledger("skills/ycsopen-sms-task-router/references/capability-coverage.json")
+        depth = self.read_ledger("skills/ycsopen-sms-task-router/references/skill-depth.json")
+        evals = self.read_ledger("skills/ycsopen-sms-task-router/evals/evals.json")
+        depth["implementation_anchor_paths"] = ["skills/ycsopen-sms-task-router/SKILL.md"]
+
+        problems = self.audit_with_payloads(coverage, depth, evals)
+
+        self.assertTrue(
+            any(
+                "depth implementation anchor missing from fixed revision: skills/ycsopen-sms-task-router/SKILL.md"
+                in problem
+                for problem in problems
+            )
+        )
+
+    def test_audit_rejects_escaping_fixed_revision_implementation_anchors(self) -> None:
+        coverage = self.read_ledger("skills/ycsopen-sms-task-router/references/capability-coverage.json")
+        depth = self.read_ledger("skills/ycsopen-sms-task-router/references/skill-depth.json")
+        evals = self.read_ledger("skills/ycsopen-sms-task-router/evals/evals.json")
+        depth["implementation_anchor_paths"] = ["../AGENTS.md", "/etc/passwd"]
+
+        problems = self.audit_with_payloads(coverage, depth, evals)
+
+        self.assertTrue(
+            any(
+                "depth implementation anchor escapes fixed revision: ../AGENTS.md" in problem
+                for problem in problems
+            )
+        )
+        self.assertTrue(
+            any(
+                "depth implementation anchor must be repository-relative at fixed revision: /etc/passwd"
+                in problem
+                for problem in problems
+            )
+        )
 
     def test_ci_validates_changed_router_skills(self) -> None:
         workflow = (self.repository / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
