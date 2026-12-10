@@ -4,9 +4,12 @@ import com.ycsopen.sms.core.common.exception.BusinessException;
 import com.ycsopen.sms.core.repository.BillingRecordRepository;
 import com.ycsopen.sms.core.service.billing.BillingService;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -20,22 +23,33 @@ import java.util.UUID;
 /** Dispatches Phase 23 accepted outbox rows and applies final provider receipts exactly once. */
 @Service
 public class HttpMessageDeliveryService {
+    private static final Logger log = LoggerFactory.getLogger(HttpMessageDeliveryService.class);
     private final JdbcTemplate jdbc;
     private final SmsUpstreamProviderClient provider;
     private final MessageDispatchRecipientResolver recipients;
     private final BillingRecordRepository billingRecords;
     private final BillingService billingService;
+    private final PortabilityParseTaskService portabilityTasks;
 
+    @Autowired
     public HttpMessageDeliveryService(JdbcTemplate jdbc,
                                       SmsUpstreamProviderClient provider,
                                       MessageDispatchRecipientResolver recipients,
                                       BillingRecordRepository billingRecords,
-                                      BillingService billingService) {
+                                      BillingService billingService,
+                                      PortabilityParseTaskService portabilityTasks) {
         this.jdbc = jdbc;
         this.provider = provider;
         this.recipients = recipients;
         this.billingRecords = billingRecords;
         this.billingService = billingService;
+        this.portabilityTasks = portabilityTasks;
+    }
+
+    public HttpMessageDeliveryService(JdbcTemplate jdbc, SmsUpstreamProviderClient provider,
+                                      MessageDispatchRecipientResolver recipients,
+                                      BillingRecordRepository billingRecords, BillingService billingService) {
+        this(jdbc, provider, recipients, billingRecords, billingService, null);
     }
 
     @Transactional
@@ -64,8 +78,17 @@ public class HttpMessageDeliveryService {
         DispatchRow row = dispatchRow(outboxId, token);
         String recipient = recipients.requireRecipient(row.taskId(), row.tenantId(), row.messageId());
         SmsUpstreamProviderClient.ProviderSubmitResult providerResult = provider.submit(
-                new SmsUpstreamProviderClient.ProviderSubmitRequest(row.tenantId(), row.taskId(),
+                        new SmsUpstreamProviderClient.ProviderSubmitRequest(row.tenantId(), row.taskId(),
                         row.messageId(), row.channelId(), recipient, row.content(), row.idempotencyKey()));
+
+        if (portabilityTasks != null) {
+            try {
+                portabilityTasks.enqueue(row.tenantId(), row.taskId(), row.messageId(), row.channelId(),
+                        providerResult.providerMessageId(), providerResult);
+            } catch (RuntimeException failure) {
+                log.error("Could not enqueue portability parse task for messageId={}", row.messageId(), failure);
+            }
+        }
 
         if (providerResult.status() == SmsUpstreamProviderClient.ProviderSubmitResult.Status.ACCEPTED) {
             markSent(row, providerResult.providerMessageId());
