@@ -14,11 +14,21 @@ public interface SmsUpstreamProviderClient {
         }
     }
 
-    record ProviderSubmitResult(Status status, String providerMessageId, String errorCode, String errorMessage) {
+    record ProviderSubmitResult(Status status, String providerMessageId, String errorCode, String errorMessage,
+                                String responsePayload) {
         public enum Status { ACCEPTED, REJECTED, UNKNOWN }
+
+        public ProviderSubmitResult(Status status, String providerMessageId, String errorCode, String errorMessage) {
+            this(status, providerMessageId, errorCode, errorMessage, null);
+        }
 
         public static ProviderSubmitResult accepted(String providerMessageId) {
             return new ProviderSubmitResult(Status.ACCEPTED, required(providerMessageId, "providerMessageId"), null, null);
+        }
+
+        public static ProviderSubmitResult accepted(String providerMessageId, String responsePayload) {
+            return new ProviderSubmitResult(Status.ACCEPTED, required(providerMessageId, "providerMessageId"), null, null,
+                    responsePayload);
         }
 
         public static ProviderSubmitResult rejected(String errorCode, String errorMessage) {
@@ -29,6 +39,11 @@ public interface SmsUpstreamProviderClient {
         public static ProviderSubmitResult unknown(String errorCode, String errorMessage) {
             return new ProviderSubmitResult(Status.UNKNOWN, null, fallback(errorCode, "UNKNOWN_OUTCOME"),
                     fallback(errorMessage, "provider outcome is unknown"));
+        }
+
+        public static ProviderSubmitResult unknown(String errorCode, String errorMessage, String responsePayload) {
+            return new ProviderSubmitResult(Status.UNKNOWN, null, fallback(errorCode, "UNKNOWN_OUTCOME"),
+                    fallback(errorMessage, "provider outcome is unknown"), responsePayload);
         }
     }
 

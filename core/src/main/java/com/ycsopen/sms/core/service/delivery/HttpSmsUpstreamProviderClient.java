@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import java.util.Map;
+import java.util.Set;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /** Configured HTTP upstream connector. Payload is intentionally narrow and idempotency-keyed. */
 @Component
@@ -54,14 +56,65 @@ public class HttpSmsUpstreamProviderClient implements SmsUpstreamProviderClient 
             String providerMessageId = text(root, "providerMessageId");
             String status = text(root, "status");
             if ("REJECTED".equalsIgnoreCase(status)) {
-                return ProviderSubmitResult.rejected(text(root, "errorCode"), text(root, "errorMessage"));
+                return new ProviderSubmitResult(ProviderSubmitResult.Status.REJECTED, null,
+                        text(root, "errorCode") == null ? "PROVIDER_REJECTED" : text(root, "errorCode"),
+                        text(root, "errorMessage") == null ? "provider rejected" : text(root, "errorMessage"),
+                        safeResponse(response, request.recipient()));
             }
             if (providerMessageId == null) {
-                return ProviderSubmitResult.unknown("INVALID_PROVIDER_RESPONSE", "provider response did not include providerMessageId");
+                return ProviderSubmitResult.unknown("INVALID_PROVIDER_RESPONSE",
+                        "provider response did not include providerMessageId", safeResponse(response, request.recipient()));
             }
-            return ProviderSubmitResult.accepted(providerMessageId);
+            return ProviderSubmitResult.accepted(providerMessageId, safeResponse(response, request.recipient()));
         } catch (RuntimeException | java.io.IOException failure) {
             return ProviderSubmitResult.unknown("PROVIDER_UNAVAILABLE", "provider response was not confirmed");
+        }
+    }
+
+    private String safeResponse(String response, String recipient) {
+        if (response == null || response.isBlank()) {
+            return null;
+        }
+        String trimmed = response.trim();
+        try {
+            JsonNode root = json.readTree(trimmed);
+            ObjectNode normalized = json.createObjectNode();
+            copyPortabilityFields(root, normalized);
+            return normalized.toString();
+        } catch (Exception ignored) {
+            return "携号转网".equals(trimmed) || trimmed.contains("携号转网") || trimmed.contains("携转")
+                    ? "{\"portability\":true}" : "{}";
+        }
+    }
+
+    private static void copyPortabilityFields(JsonNode node, ObjectNode target) {
+        if (node == null || node.isNull()) {
+            return;
+        }
+        if (node.isObject()) {
+            node.fields().forEachRemaining(field -> {
+                String name = field.getKey();
+                if (Set.of("mobile", "phone", "msisdn", "mobileNumber", "号码", "手机号")
+                        .stream().anyMatch(name::equalsIgnoreCase)) {
+                    return;
+                }
+                if (Set.of("mobile", "phone", "msisdn", "mobileNumber", "numberPortability", "portability",
+                        "ported", "isPorted", "originalCarrier", "originalOperator", "currentCarrier",
+                        "currentOperator", "carrier", "operator", "portedAt", "portabilityDate", "status",
+                        "errorCode", "errorMessage", "携号转网", "携转", "原运营商", "当前运营商", "携转时间")
+                        .stream().anyMatch(name::equalsIgnoreCase)) {
+                    if (field.getValue().isContainerNode()) {
+                        ObjectNode nested = target.putObject(name);
+                        copyPortabilityFields(field.getValue(), nested);
+                    } else {
+                        target.set(name, field.getValue().deepCopy());
+                    }
+                } else {
+                    copyPortabilityFields(field.getValue(), target);
+                }
+            });
+        } else if (node.isArray()) {
+            node.forEach(child -> copyPortabilityFields(child, target));
         }
     }
 
